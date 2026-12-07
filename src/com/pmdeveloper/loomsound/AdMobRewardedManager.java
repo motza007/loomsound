@@ -82,24 +82,34 @@ public class AdMobRewardedManager {
             return;
         }
         final boolean[] earned = {false};
+        final boolean[] settled = {false};
         rewardedAd.setFullScreenContentCallback(new FullScreenContentCallback() {
             @Override
             public void onAdDismissedFullScreenContent() {
                 rewardedAd = null;
                 preload();
-                if (!earned[0] && callback != null) callback.onAdUnavailable();
+                if (!earned[0] && !settled[0] && callback != null) {
+                    settled[0] = true;
+                    callback.onAdUnavailable();
+                }
             }
 
             @Override
             public void onAdFailedToShowFullScreenContent(AdError adError) {
                 rewardedAd = null;
                 preload();
-                if (callback != null) callback.onAdUnavailable();
+                if (!settled[0] && callback != null) {
+                    settled[0] = true;
+                    callback.onAdUnavailable();
+                }
             }
         });
         rewardedAd.show(activity, rewardItem -> {
             earned[0] = true;
-            if (callback != null) callback.onRewardGranted();
+            if (!settled[0] && callback != null) {
+                settled[0] = true;
+                callback.onRewardGranted();
+            }
         });
     }
 }

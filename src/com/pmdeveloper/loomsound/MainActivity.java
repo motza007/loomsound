@@ -33,6 +33,8 @@ public class MainActivity extends Activity {
 
     private WaveVisualizerView waveView;
     private TextView statusPill;
+    private AlertDialog unlockDialog;
+    private long lastUnlockPromptMs = 0L;
     private int sleepRemainingSec = -1; // -1 = Continuous
 
     private final Handler ticker = new Handler(Looper.getMainLooper());
@@ -367,33 +369,58 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "LoomSound Pro active", Toast.LENGTH_SHORT).show();
             return;
         }
+        if (unlockDialog != null && unlockDialog.isShowing()) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - lastUnlockPromptMs < 600L) {
+            return;
+        }
+        lastUnlockPromptMs = now;
         String price = proManager.getPriceLabel(isThai);
-        new AlertDialog.Builder(this)
+        unlockDialog = new AlertDialog.Builder(this)
                 .setTitle(AppLang.t(isThai, "ปลดล็อกมิกซ์เสียง 6 ช่องพร้อมกัน", "Unlock Full 6-Channel Mixer"))
                 .setMessage(AppLang.t(isThai,
                         "ฟรีมิกซ์ได้พร้อมกัน 2 ช่อง • ดูโฆษณาสั้นเพื่อมิกซ์ 6 ช่องฟรี 24 ชม. หรือซื้อถาวร " + price + " (ไร้โฆษณารบกวนเวลานอน 100%)",
                         "Free includes 2 active layers • Watch 1 short ad for 24h 6-channel mixing, or unlock forever for " + price))
                 .setNegativeButton(AppLang.t(isThai, "ซื้อถาวร " + price, "Unlock Pro " + price),
-                        (d, w) -> proManager.launchPurchaseFlow(this, isThai))
-                .setPositiveButton(AppLang.t(isThai, "ดูโฆษณา 24 ชม.", "Watch Ad (24h)"), (d, w) ->
-                        adManager.showRewarded(this, new AdMobRewardedManager.RewardCallback() {
-                            @Override
-                            public void onRewardGranted() {
+                        (d, w) -> {
+                            d.dismiss();
+                            proManager.launchPurchaseFlow(this, isThai);
+                        })
+                .setPositiveButton(AppLang.t(isThai, "ดูโฆษณา 24 ชม.", "Watch Ad (24h)"), (d, w) -> {
+                    d.dismiss();
+                    adManager.showRewarded(this, new AdMobRewardedManager.RewardCallback() {
+                        @Override
+                        public void onRewardGranted() {
+                            runOnUiThread(() -> {
+                                if (unlockDialog != null && unlockDialog.isShowing()) {
+                                    unlockDialog.dismiss();
+                                }
                                 proManager.grant24hMixerPass();
                                 Toast.makeText(MainActivity.this,
                                         AppLang.t(isThai, "ปลดล็อก 6 ช่อง 24 ชม. แล้ว", "6-Layer 24h Pass Active"),
                                         Toast.LENGTH_SHORT).show();
                                 refreshTopPill();
-                            }
+                            });
+                        }
 
-                            @Override
-                            public void onAdUnavailable() {
+                        @Override
+                        public void onAdUnavailable() {
+                            runOnUiThread(() -> {
+                                if (unlockDialog != null && unlockDialog.isShowing()) {
+                                    unlockDialog.dismiss();
+                                }
                                 Toast.makeText(MainActivity.this,
                                         AppLang.t(isThai, "โฆษณากำลังโหลด โปรดลองอีกครั้ง", "Ad loading"),
                                         Toast.LENGTH_SHORT).show();
-                            }
-                        }))
-                .show();
+                            });
+                        }
+                    });
+                })
+                .create();
+        unlockDialog.setOnDismissListener(d -> unlockDialog = null);
+        unlockDialog.show();
     }
 
     private void refreshTopPill() {

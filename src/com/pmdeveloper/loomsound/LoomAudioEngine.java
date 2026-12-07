@@ -55,7 +55,7 @@ public final class LoomAudioEngine {
     }
 
     private void runLoop() {
-        int bufSamples = 2048;
+        int bufSamples = 4096;
         int minBytes = AudioTrack.getMinBufferSize(
                 DspSynthesizer.SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
         int bufBytes = Math.max(minBytes, bufSamples * 2);
